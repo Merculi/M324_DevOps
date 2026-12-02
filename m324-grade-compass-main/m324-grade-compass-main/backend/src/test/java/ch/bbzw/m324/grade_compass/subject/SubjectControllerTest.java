@@ -1,6 +1,8 @@
 package ch.bbzw.m324.grade_compass.subject;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.http.HttpStatus;
@@ -12,12 +14,15 @@ import org.springframework.web.server.ResponseStatusException;
 import java.util.List;
 
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -45,39 +50,20 @@ class SubjectControllerTest {
         verify(service).create(new CreateSubjectRequest("Mathe"));
     }
 
-    @Test
-    void post_blankName_returns400AndDoesNotCallService() throws Exception {
+    @ParameterizedTest
+    @ValueSource(strings = {"{\"name\":\"   \"}", "{\"name\":\"\"}", "{}"})
+    void post_invalidName_returns400AndDoesNotCallService(String body) throws Exception {
         mockMvc.perform(post("/api/subjects")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"name\":\"   \"}"))
+                        .content(body))
                 .andExpect(status().isBadRequest());
 
         verifyNoInteractions(service);
     }
 
     @Test
-    void post_emptyName_returns400() throws Exception {
-        mockMvc.perform(post("/api/subjects")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"name\":\"\"}"))
-                .andExpect(status().isBadRequest());
-
-        verify(service, never()).create(any());
-    }
-
-    @Test
-    void post_missingName_returns400() throws Exception {
-        mockMvc.perform(post("/api/subjects")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("{}"))
-                .andExpect(status().isBadRequest());
-
-        verify(service, never()).create(any());
-    }
-
-    @Test
-    void post_nameLongerThan100Characters_returns400() throws Exception {
-        String body = "{\"name\":\"" + "a".repeat(101) + "\"}";
+    void post_nameLongerThan50Characters_returns400() throws Exception {
+        String body = "{\"name\":\"" + "a".repeat(51) + "\"}";
 
         mockMvc.perform(post("/api/subjects")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -129,5 +115,56 @@ class SubjectControllerTest {
         mockMvc.perform(get("/api/subjects"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.length()").value(0));
+    }
+
+    @Test
+    void put_validBody_returns200AndUpdatedSubject() throws Exception {
+        var request = new CreateSubjectRequest("Deutsch");
+        when(service.update(1L, request)).thenReturn(new SubjectResponse(1L, "Deutsch"));
+
+        mockMvc.perform(put("/api/subjects/{id}", 1)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\":\"Deutsch\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(1))
+                .andExpect(jsonPath("$.name").value("Deutsch"));
+    }
+
+    @Test
+    void put_unknownSubject_returns404() throws Exception {
+        when(service.update(99L, new CreateSubjectRequest("Deutsch")))
+                .thenThrow(new ResponseStatusException(HttpStatus.NOT_FOUND));
+
+        mockMvc.perform(put("/api/subjects/{id}", 99)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\":\"Deutsch\"}"))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void put_invalidName_returns400AndDoesNotCallService() throws Exception {
+        mockMvc.perform(put("/api/subjects/{id}", 1)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\":\"   \"}"))
+                .andExpect(status().isBadRequest());
+
+        verifyNoInteractions(service);
+    }
+
+    @Test
+    void delete_existingSubject_returns204() throws Exception {
+        mockMvc.perform(delete("/api/subjects/{id}", 1))
+                .andExpect(status().isNoContent());
+
+        verify(service).delete(1L);
+    }
+
+    @Test
+    void delete_unknownSubject_returns404() throws Exception {
+        doThrow(new ResponseStatusException(HttpStatus.NOT_FOUND))
+                .when(service).delete(99L);
+
+        mockMvc.perform(delete("/api/subjects/{id}", 99))
+                .andExpect(status().isNotFound());
     }
 }

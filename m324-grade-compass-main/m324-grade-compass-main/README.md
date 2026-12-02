@@ -127,23 +127,24 @@ Das Frontend läuft danach auf <http://localhost:4200>.
 ## Tests
 
 ```bash
-# Backend (nutzt eine In-Memory-H2-Datenbank, kein Docker nötig)
-cd backend
-./mvnw test
+# Backend (H2 und bei laufendem Docker zusätzlich PostgreSQL 18)
+(cd backend && ./mvnw test)
 
 # Backend-Tests mit Make
 make test
 make clean
-#44 Tests ausgeführt, 0 fehlgeschlagen
 
 # Frontend (Vitest)
-cd frontend
-npm test
+(cd frontend && npm test)
 
 # Frontend Linting (ESLint, Warnungen brechen den Lauf nicht ab)
-cd frontend
-npm run lint
+(cd frontend && npm run lint)
 ```
+
+Die Make-Targets werden im Projektverzeichnis ausgeführt und verwenden Maven aus dem `PATH`.
+JaCoCo schreibt den HTML-Bericht nach `backend/target/site/jacoco/index.html`.
+Der PostgreSQL-Zusatztest wird bei fehlendem Docker übersprungen.
+Die Messwerte und Antworten zu den Kursaufgaben stehen in [M324-Aufgaben.md](docs/M324-Aufgaben.md).
 
 ## Build
 
@@ -178,7 +179,7 @@ Mit JDK 25 und GNU Make im Projektverzeichnis ausführen:
 make coverage
 ```
 
-`make coverage` führt die Backend-Tests aus, erstellt den JaCoCo-Bericht und kopiert die Java-Bibliotheken.
+`make coverage` führt die Backend-Tests mit JaCoCo aus und kopiert die Java-Bibliotheken für den Scanner.
 `make linting` führt diesen Schritt aus und startet danach den Docker-Scanner im Netzwerk `sonar-net`.
 Unter Windows muss `JAVA_HOME` auf das JDK 25 zeigen. Falls PowerShell `make` aus einer MSYS2-Standardinstallation
 nicht findet, kann der Ordner `C:\msys64\usr\bin` für die laufende Sitzung zum `PATH` hinzugefügt werden.

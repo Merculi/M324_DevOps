@@ -99,7 +99,7 @@ export class Subjects implements OnInit {
         return 'Ein Fach mit diesem Namen existiert bereits.';
       }
       if (err.status === 400) {
-        return 'Ungültiger Name (nicht leer, max. 100 Zeichen).';
+        return 'Ungültiger Name (nicht leer, max. 50 Zeichen).';
       }
     }
     return fallback;
